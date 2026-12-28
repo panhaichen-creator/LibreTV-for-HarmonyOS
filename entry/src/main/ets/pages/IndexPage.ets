@@ -305,7 +305,9 @@ struct IndexPage {
   /** 用户最后一次滚动到的位置：播放页会把屏幕转横再转回，
    *  首页在后台经历重排，滚动偏移会被布局夹掉 —— 回来时用这个值恢复 */
   private homeOffset: number = 0;
-  /** 上滑超过 BACK_TOP_ROWS 行后浮现的「返回顶部」 */
+  /** 缓存回顶阈值，避免滚动时逐帧同步查询屏高 */
+  private backTopThresholdVp: number = 760 * BACK_TOP_SCREENS;
+  /** 上滑超过 BACK_TOP_SCREENS 屏后浮现的「返回顶部」 */
   @State showBackTop: boolean = false;
   /** 拉到顶时的小提示，1.4 秒后自动消失 */
   @State pullTopHint: boolean = false;
@@ -458,6 +460,7 @@ struct IndexPage {
   }
 
   onPageShow(): void {
+    this.backTopThresholdVp = this.backTopThreshold();
     this.refreshHome();
     this.refreshCounts();
     this.restoreHomeOffset();
@@ -505,7 +508,7 @@ struct IndexPage {
 
   /** 滚动位置变化时决定悬浮按钮显隐，状态没变就不写，避免每帧触发重绘 */
   private syncBackTop(y: number): void {
-    const show: boolean = y >= this.backTopThreshold();
+    const show: boolean = y >= this.backTopThresholdVp;
     if (show !== this.showBackTop) {
       this.showBackTop = show;
     }
@@ -2387,6 +2390,9 @@ struct IndexPage {
       .scrollBar(BarState.Off)
       .width('100%')
       .height('100%')
+      .onSizeChange(() => {
+        this.backTopThresholdVp = this.backTopThreshold();
+      })
       // 拉到顶/底都有一手回弹；alwaysEnabled 让内容不满一屏时也能拉出弹簧
       .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
       // 只在「用户滚动结束」时记录位置：横竖屏重排引起的偏移夹取不会触发 onScrollStop，
